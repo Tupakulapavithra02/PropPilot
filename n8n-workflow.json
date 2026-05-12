@@ -1,0 +1,187 @@
+{
+  "name": "Real Estate Pipeline — Full n8n Automation",
+  "nodes": [
+
+    {
+      "id": "node-webhook",
+      "name": "Property Event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 400],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "real-estate-pipeline",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+
+    {
+      "id": "node-switch",
+      "name": "Route by Stage",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [460, 400],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "id": "cond-marketing",
+                    "leftValue": "={{ $json.body.status }}",
+                    "rightValue": "marketing",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "marketing"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "id": "cond-live",
+                    "leftValue": "={{ $json.body.status }}",
+                    "rightValue": "live",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "live"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+
+    {
+      "id": "node-email-marketing",
+      "name": "Send Marketing Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [740, 280],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/n8n/send-emails",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "x-api-key", "value": "={{ $env.N8N_API_KEY }}" }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={{ JSON.stringify({ stage: 'marketing', propertyId: $('Property Event').first().json.body.property.id }) }}",
+        "options": {}
+      }
+    },
+
+    {
+      "id": "node-notify-marketing",
+      "name": "Notify: Marketing Done",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1000, 280],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/webhooks/n8n",
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={{ JSON.stringify({ event: 'marketing_automation_done', propertyId: $('Property Event').first().json.body.property.id, message: 'Elite early-access emails sent for \"' + $('Property Event').first().json.body.property.title + '\"' }) }}",
+        "options": {}
+      }
+    },
+
+    {
+      "id": "node-email-live",
+      "name": "Send Live Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [740, 520],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/n8n/send-emails",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "x-api-key", "value": "={{ $env.N8N_API_KEY }}" }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={{ JSON.stringify({ stage: 'live', propertyId: $('Property Event').first().json.body.property.id }) }}",
+        "options": {}
+      }
+    },
+
+    {
+      "id": "node-notify-live",
+      "name": "Notify: Pipeline Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1000, 520],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/webhooks/n8n",
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={{ JSON.stringify({ event: 'live_automation_done', propertyId: $('Property Event').first().json.body.property.id, message: 'Pipeline complete for \"' + $('Property Event').first().json.body.property.title + '\" — live emails sent to elite clients' }) }}",
+        "options": {}
+      }
+    }
+
+  ],
+
+  "connections": {
+    "Property Event": {
+      "main": [
+        [{ "node": "Route by Stage", "type": "main", "index": 0 }]
+      ]
+    },
+    "Route by Stage": {
+      "main": [
+        [{ "node": "Send Marketing Emails", "type": "main", "index": 0 }],
+        [{ "node": "Send Live Emails", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Marketing Emails": {
+      "main": [
+        [{ "node": "Notify: Marketing Done", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Live Emails": {
+      "main": [
+        [{ "node": "Notify: Pipeline Complete", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "meta": {
+    "instanceId": "real-estate-platform"
+  },
+  "id": "real-estate-pipeline-n8n",
+  "tags": [
+    { "id": "tag-realestate", "name": "real-estate" },
+    { "id": "tag-automation", "name": "automation" }
+  ]
+}

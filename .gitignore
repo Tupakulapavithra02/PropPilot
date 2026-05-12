@@ -1,0 +1,25 @@
+# Environment variables — never commit real credentials
+.env
+.env.local
+.env.*.local
+
+# SQLite database files
+db/*.db
+db/*.db-shm
+db/*.db-wal
+
+# Uploaded files
+uploads/
+
+# Node modules
+node_modules/
+
+# macOS
+.DS_Store
+
+# Claude memory (local only)
+memory/
+
+# Misc local files
+answer.md
+start-n8n.sh
